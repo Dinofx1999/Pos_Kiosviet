@@ -5,6 +5,7 @@ import { cart, lineEstimate, useCart } from './cart';
 import { catName, prettyPhone, splitName } from './format';
 import { Countdown, dropCache, FlashBar, Icon, Img, PriceTag, Qty, toast, useAsync, useShop } from './ui';
 import { addCard, Counter, flyToBasket } from './counter';
+import { ReceiptModal, ReceiptPaper, ReceiptPrinter } from './receipt';
 
 const useTitle = (t: string) => useEffect(() => { document.title = t; }, [t]);
 const scrollToAll = () => setTimeout(() => document.getElementById('all')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -539,8 +540,13 @@ export function CartPage() {
 // ================================================================ đơn hàng (đặt thành công / tra cứu)
 export function OrderPage() {
   const { code = '' } = useParams();
-  const loc = useLocation() as { state?: { order?: OrderSummary; phone?: string; fresh?: boolean } };
+  const loc = useLocation() as { pathname: string; state?: { order?: OrderSummary; phone?: string; fresh?: boolean; printed?: boolean } };
   const { cfg } = useShop();
+  const nav = useNavigate();
+  const fresh = !!loc.state?.fresh;
+  const [printOpen, setPrintOpen] = useState(fresh && !loc.state?.printed);
+  // đóng khung hóa đơn → nhớ vào lịch sử để tải lại trang không in lại
+  const closePrint = () => { setPrintOpen(false); nav(loc.pathname, { replace: true, state: { ...loc.state, printed: true } }); };
   const remembered = lsGet<Array<{ code: string; phone: string }>>('shop.orders', []).find((x) => x.code === code)?.phone;
   const [phone, setPhone] = useState(loc.state?.phone ?? remembered ?? '');
   const [askPhone, setAskPhone] = useState(!loc.state?.phone && !remembered);
@@ -563,33 +569,27 @@ export function OrderPage() {
     );
   }
   if (!o) return <div className="sh-empty">{loading ? 'Đang tải…' : 'Không tìm thấy đơn hàng'}</div>;
-  const when = new Date(o.orderDate);
-  const count = o.lines.reduce((t, l) => t + l.quantity, 0);
+  const paper = (
+    <ReceiptPaper title="Hóa đơn làm đẹp" code={o.code} when={new Date(o.orderDate)} total={o.totalAmount} label={`Hóa đơn đơn hàng ${o.code}`}
+      lines={o.lines.map((l) => ({ name: splitName(l.name).title, flash: l.flash, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: l.lineTotal, imageUrl: l.imageUrl }))}>
+      <div className="rc-row"><span>Trạng thái</span><span className={`sh-status ${o.status.toLowerCase()}`}>{ORDER_STATUS[o.status]}</span></div>
+      {o.delivery && <div className="rc-row"><span>Giao hàng</span><span>{DELIVERY_STATUS[o.delivery.status] ?? o.delivery.status}{o.delivery.carrier ? ` · ${o.delivery.carrier}` : ''}{o.delivery.trackingCode ? ` · ${o.delivery.trackingCode}` : ''}</span></div>}
+      <div className="rc-thanks">Cảm ơn bạn đã ghé quầy ♡<br />Thanh toán khi nhận hàng hoặc chuyển khoản · phí giao (nếu có) báo khi xác nhận</div>
+    </ReceiptPaper>
+  );
   return (
     <div className="sh-sec sh-order">
-      {loc.state?.fresh && <div className="sh-success"><span className="ic">{Icon.check(26)}</span><div><h2>Đặt hàng thành công!</h2><p>Cảm ơn {o.customerName ?? 'bạn'}. Cửa hàng sẽ gọi số {o.phone} để xác nhận đơn.</p></div></div>}
-      <div className={`rc ${loc.state?.fresh ? 'fresh' : ''}`}>
-        <div className="rc-slot"><span>{cfg.shopName} · Máy in hóa đơn</span><i /></div>
-        <div className="rc-paper" role="document" aria-label={`Hóa đơn đơn hàng ${o.code}`}>
-          <div className="rc-shop">{cfg.shopName}</div>
-          <div className="rc-title">Hóa đơn làm đẹp</div>
-          <div className="rc-meta"><span>Mã đơn <b>{o.code}</b></span><span>{when.toLocaleDateString('vi-VN')} {when.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span></div>
-          <div className="rc-trays">{o.lines.slice(0, 4).map((l, i) => <span key={i}><Img src={l.imageUrl} alt="" /><i /></span>)}</div>
-          <div className="rc-lines">
-            {o.lines.map((l, idx) => (
-              <div key={idx} className="rc-line">
-                <span className="nm">{l.flash && <span className="flash">{Icon.bolt(10)}</span>}{splitName(l.name).title}</span>
-                <span className="q">×{l.quantity}{l.unitPrice !== null ? ` · ${vnd(l.unitPrice)}` : ''}</span>
-                <b>{l.lineTotal !== null ? vnd(l.lineTotal) : '—'}</b>
-              </div>
-            ))}
-          </div>
-          <div className="rc-total">{o.totalAmount !== null ? <><span>Tổng · {count} món</span><b>{vnd(o.totalAmount)}</b></> : <span>Cửa hàng sẽ báo giá khi gọi xác nhận đơn</span>}</div>
-          <div className="rc-row"><span>Trạng thái</span><span className={`sh-status ${o.status.toLowerCase()}`}>{ORDER_STATUS[o.status]}</span></div>
-          {o.delivery && <div className="rc-row"><span>Giao hàng</span><span>{DELIVERY_STATUS[o.delivery.status] ?? o.delivery.status}{o.delivery.carrier ? ` · ${o.delivery.carrier}` : ''}{o.delivery.trackingCode ? ` · ${o.delivery.trackingCode}` : ''}</span></div>}
-          <div className="rc-thanks">Cảm ơn bạn đã ghé quầy ♡<br />Thanh toán khi nhận hàng hoặc chuyển khoản · phí giao (nếu có) báo khi xác nhận</div>
-        </div>
-      </div>
+      {fresh && <div className="sh-success"><span className="ic">{Icon.check(26)}</span><div><h2>Đặt hàng thành công!</h2><p>Cảm ơn {o.customerName ?? 'bạn'}. Cửa hàng sẽ gọi số {o.phone} để xác nhận đơn.</p></div></div>}
+      {/* vừa đặt xong: hóa đơn in ra trong khung giữa màn hình; tra cứu lại: in ngay trên trang */}
+      <ReceiptPrinter run={!fresh}>{paper}</ReceiptPrinter>
+      {printOpen && (
+        <ReceiptModal label={`Hóa đơn đơn hàng ${o.code}`} onClose={closePrint} actions={<>
+          <button type="button" className="sh-btn soft" onClick={closePrint}>Xong</button>
+          <button type="button" className="sh-btn" onClick={() => window.print()}>In / lưu PDF <span className="arr">↓</span></button>
+        </>}>
+          <ReceiptPrinter>{paper}</ReceiptPrinter>
+        </ReceiptModal>
+      )}
       <div className="sh-order-actions">
         <button type="button" className="sh-btn" onClick={() => window.print()}>In / lưu PDF <span className="arr">↓</span></button>
         {tel && <a className="sh-btn ghost" href={tel}>{Icon.phone(18)} Gọi cửa hàng</a>}

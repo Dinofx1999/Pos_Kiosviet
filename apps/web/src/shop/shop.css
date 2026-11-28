@@ -410,12 +410,16 @@ img { display: block; max-width: 100%; }
 .sh-success p { margin: 0; color: var(--ink2); font-size: 13px; }
 .rc { position: relative; padding-top: 6px; }
 .rc-slot { position: relative; z-index: 2; margin: 0 4px; border-radius: 14px; padding: 9px 14px 14px; background: var(--silver); box-shadow: inset 0 1px 0 #fff, 0 10px 20px rgba(60,40,40,.14); }
-.rc-slot span { display: block; font: 400 9px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #8c8a92; }
+.rc-slot span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rc-slot b { font: 400 9px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #8c8a92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-slot .led { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: #3dbb6a; box-shadow: 0 0 0 2px rgba(61,187,106,.18), 0 0 6px #3dbb6a; }
+.rc.printing .rc-slot .led { background: #f2a23a; box-shadow: 0 0 0 2px rgba(242,162,58,.2), 0 0 7px #f2a23a; animation: led .42s steps(2, jump-none) infinite; }
+@keyframes led { to { opacity: .25; } }
 .rc-slot i { display: block; height: 7px; margin-top: 8px; border-radius: 4px; background: #222026; box-shadow: inset 0 2px 3px rgba(0,0,0,.6); }
-.rc-paper { position: relative; z-index: 1; margin: -10px 22px 0; background: #fff; padding: 26px 20px 30px; font-family: var(--mono); color: #2a2328; box-shadow: 0 16px 30px rgba(60,40,40,.12); }
+/* khe ra giấy: cắt phía trên (giấy nằm sau máy), hai bên và phía dưới để lộ bóng / mép răng cưa */
+.rc-feed { position: relative; z-index: 1; margin: -10px 22px 0; padding-bottom: 12px; clip-path: inset(0 -40px -60px -40px); }
+.rc-paper { position: relative; background: #fff; padding: 26px 20px 30px; font-family: var(--mono); color: #2a2328; box-shadow: 0 16px 30px rgba(60,40,40,.12); will-change: transform; }
 .rc-paper::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 10px; background: radial-gradient(circle at 7px 0, transparent 7px, #fff 7.5px) 0 0 / 14px 10px repeat-x; }
-.rc.fresh .rc-paper { animation: print 1.6s cubic-bezier(.3,.6,.3,1) both; }
-@keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-40px); } to { clip-path: inset(0 0 -20px 0); transform: none; } }
 .rc-shop { text-align: center; font: 800 18px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; }
 .rc-title { text-align: center; margin-top: 8px; font: 800 22px/1.1 var(--display); letter-spacing: -.01em; text-transform: uppercase; }
 .rc-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding: 10px 0; border-top: 1px dashed #cfc5c1; border-bottom: 1px dashed #cfc5c1; font-size: 11px; letter-spacing: .04em; color: #6d6268; }
@@ -435,6 +439,19 @@ img { display: block; max-width: 100%; }
 .rc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #6d6268; }
 .rc-row > span:last-child { text-align: right; text-transform: none; letter-spacing: 0; color: #2a2328; }
 .rc-thanks { margin-top: 18px; text-align: center; font-size: 10.5px; line-height: 1.6; color: #7c7076; letter-spacing: .04em; }
+/* khung kính mờ giữa màn hình: máy in hóa đơn (phiếu tạm tính ở quầy, hóa đơn vừa đặt) */
+.rcm { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; }
+.rcm-back { position: absolute; inset: 0; background: color-mix(in srgb, var(--plum) 22%, rgba(244,236,232,.4)); backdrop-filter: blur(12px) saturate(1.15); -webkit-backdrop-filter: blur(12px) saturate(1.15); animation: rcm-fade .25s ease-out both; }
+.rcm-panel { position: relative; width: 100%; max-width: 420px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.95); border-radius: 22px; box-shadow: inset 0 1px 0 #fff, 0 30px 80px rgba(40,15,25,.3); backdrop-filter: blur(20px) saturate(1.2); -webkit-backdrop-filter: blur(20px) saturate(1.2); animation: rcm-in .34s cubic-bezier(.2,.8,.3,1) both; outline: none; }
+.rcm-x { position: absolute; top: 6px; right: 8px; z-index: 3; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--ink2); font-size: 22px; line-height: 1; display: grid; place-items: center; }
+.rcm-x:hover { background: rgba(255,255,255,.8); }
+.rcm-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 30px 12px 6px; scrollbar-width: thin; }
+.rcm .rc-feed { margin: -10px 14px 0; }
+.rcm-actions { display: flex; gap: 8px; padding: 10px 14px 14px; }
+.rcm-actions .sh-btn { flex: 1 1 0; min-width: 0; height: 46px; padding: 0 14px; }
+.rcm-actions .sh-btn:last-child { flex-grow: 1.6; justify-content: space-between; }
+@keyframes rcm-fade { from { opacity: 0; } }
+@keyframes rcm-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 .sh-status { font: 700 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 6px 10px; background: #fff1e4; color: #b4501c; }
 .sh-status.confirmed { background: #e8f1fd; color: #1f5fb4; }
 .sh-status.completed { background: #e4f6ea; color: #2b8a4c; }
@@ -596,12 +613,18 @@ img { display: block; max-width: 100%; }
 @media (min-width: 1100px) { .sh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 /* băng chuyền đứng yên khi người dùng muốn giảm chuyển động */
-@media (prefers-reduced-motion: reduce) { .rc.fresh .rc-paper, .sh-float .call, .sh-basket.bump, .cn-basket.bump .wire { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rcm-back, .rcm-panel, .rc.printing .rc-slot .led, .sh-float .call, .sh-basket.bump, .cn-basket.bump .wire { animation: none; } }
 
 /* in / lưu PDF hóa đơn: chỉ in tờ hóa đơn */
 @media print {
   body { background: #fff; }
-  .sh-topbar, .sh-header, .sh-footer, .sh-float, .sh-order-actions, .sh-success, .rc-slot, .sh-toast { display: none !important; }
+  .sh-topbar, .sh-header, .sh-footer, .sh-float, .sh-order-actions, .sh-success, .rc-slot, .sh-toast, .rcm-back, .rcm-x, .rcm-actions { display: none !important; }
   .sh-main { padding: 0; }
-  .rc-paper { margin: 0 auto; box-shadow: none; max-width: 420px; animation: none !important; clip-path: none !important; }
+  /* đang mở khung hóa đơn: chỉ in tờ trong khung */
+  body.rcm-open #root { display: none !important; }
+  .rcm { position: static; display: block; padding: 0; }
+  .rcm-panel { max-height: none; max-width: none; background: #fff; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
+  .rcm-scroll { overflow: visible; padding: 0; }
+  .rc-feed, .rcm .rc-feed { margin: 0; padding: 0; clip-path: none; }
+  .rc-paper { margin: 0 auto; box-shadow: none; max-width: 420px; animation: none !important; transform: none !important; }
 }

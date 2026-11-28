@@ -4,6 +4,7 @@ import { shopApi, telLink, vnd, zaloLink, type ProductCard, type ProductList } f
 import { cart, lineEstimate, useCart } from './cart';
 import { splitName } from './format';
 import { Icon, Img, toast, useAsync, useShop } from './ui';
+import { ReceiptModal, ReceiptPaper, ReceiptPrinter, type ReceiptLine } from './receipt';
 
 // ================================================================ thêm vào giỏ (dùng chung: băng chuyền, thẻ hàng, kéo thả)
 /** Bay ảnh từ chỗ bấm vào giỏ (giỏ lưới nếu đang thấy, không thì nút Giỏ ở đầu trang). */
@@ -43,8 +44,15 @@ export function addCard(p: ProductCard, nav: (to: string) => void, from?: Elemen
 export function useCartTotal() {
   const { cfg } = useShop();
   const items = useCart();
-  const est = items.map((i) => lineEstimate({ ...i, price: cfg.showPrice ? i.price : null, flash: i.flash && { ...i.flash, price: cfg.showFlashPrice === false ? null : i.flash.price } }));
-  return { items, count: items.reduce((s, i) => s + i.quantity, 0), total: est.every((e) => e.total !== null) ? est.reduce((s, e) => s + (e.total ?? 0), 0) : null };
+  const shown = items.map((i) => ({ ...i, price: cfg.showPrice ? i.price : null, flash: i.flash && { ...i.flash, price: cfg.showFlashPrice === false ? null : i.flash.price } }));
+  const est = shown.map(lineEstimate);
+  /** dòng phiếu tạm tính: đơn giá chỉ hiện khi cả dòng cùng một giá (toàn giá thường hoặc toàn giá Flash Sale) */
+  const lines: ReceiptLine[] = shown.map((i, k) => {
+    const { total, flashQty } = est[k];
+    const unit = total === null ? null : flashQty === 0 ? i.price : flashQty === i.quantity ? i.flash!.price : null;
+    return { name: splitName(i.name).title + (i.variantName ? ` · ${i.variantName}` : ''), flash: flashQty > 0, quantity: i.quantity, unitPrice: unit, lineTotal: total, imageUrl: i.imageUrl };
+  });
+  return { items, lines, count: items.reduce((s, i) => s + i.quantity, 0), total: est.every((e) => e.total !== null) ? est.reduce((s, e) => s + (e.total ?? 0), 0) : null };
 }
 
 // ================================================================ quầy: băng chuyền + giỏ + quầy thu ngân
@@ -180,8 +188,10 @@ function cardPrice(p: ProductCard, showPrice: boolean, showFlash: boolean) {
 function CounterDesk() {
   const { cfg } = useShop();
   const nav = useNavigate();
-  const { items, count, total } = useCartTotal();
+  const { items, lines, count, total } = useCartTotal();
   const [over, setOver] = useState(false);
+  /** bấm Thanh toán: máy tính tiền in phiếu tạm tính (giờ in) */
+  const [slip, setSlip] = useState<Date | null>(null);
   const tel = telLink(cfg.hotline);
   const zalo = zaloLink(cfg.zalo);
   return (
@@ -210,10 +220,22 @@ function CounterDesk() {
             <span className="cn-no">03 / Quầy thu ngân</span>
             <div className="machine">
               <div className="lcd"><span>Tổng đơn</span><b>{total === null ? 'Liên hệ' : vnd(total)}</b></div>
-              <button type="button" className="key" disabled={!count} onClick={() => nav('/gio-hang')}>{count ? 'Thanh toán' : 'Chưa có món'} <span aria-hidden="true">↗</span></button>
+              <button type="button" className="key" disabled={!count} onClick={() => setSlip(new Date())}>{count ? 'Thanh toán' : 'Chưa có món'} <span aria-hidden="true">↗</span></button>
               <i className="foot" />
             </div>
           </div>
+          {slip && count > 0 && (
+            <ReceiptModal label="Phiếu tạm tính" onClose={() => setSlip(null)} actions={<>
+              <button type="button" className="sh-btn soft" onClick={() => setSlip(null)}>Chọn thêm</button>
+              <button type="button" className="sh-btn" onClick={() => { setSlip(null); nav('/gio-hang'); }}>Đặt hàng <span className="arr">↗</span></button>
+            </>}>
+              <ReceiptPrinter>
+                <ReceiptPaper title="Phiếu tạm tính" when={slip} lines={lines} total={total} label="Phiếu tạm tính giỏ hàng">
+                  <div className="rc-thanks">Chưa phải hóa đơn · bấm Đặt hàng để điền thông tin nhận hàng<br />Phí giao (nếu có) cửa hàng báo khi gọi xác nhận ♡</div>
+                </ReceiptPaper>
+              </ReceiptPrinter>
+            </ReceiptModal>
+          )}
         </>
       ) : (
         <div className="cn-call">
