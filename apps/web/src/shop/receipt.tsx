@@ -47,7 +47,7 @@ export function ReceiptPrinter({ run = true, children }: { run?: boolean; childr
     const paper = feed.current?.firstElementChild as HTMLElement | null;
     if (!run || !paper || typeof paper.animate !== 'function' || reducedMotion()) { setPrinting(false); return; }
     const h = paper.offsetHeight + 24; // + mép răng cưa
-    const n = Math.max(8, Math.min(26, Math.round(h / 40)));
+    const n = Math.max(5, Math.min(12, Math.round(h / 70)));
     const y = (k: number) => `translateY(${Math.round(-(1 - k / n) * h)}px)`;
     // mỗi nhịp: đẩy giấy ra (72% thời gian nhịp) rồi khựng lại một chút
     const kf: Keyframe[] = [];
@@ -57,7 +57,7 @@ export function ReceiptPrinter({ run = true, children }: { run?: boolean; childr
     }
     kf.push({ transform: y(n), offset: 1 });
     setPrinting(true);
-    const anim = paper.animate(kf, { duration: Math.max(2000, Math.min(3800, h * 4.2)), delay: 280, fill: 'backwards' });
+    const anim = paper.animate(kf, { duration: Math.max(650, Math.min(1200, h * 1.7)), delay: 100, fill: 'backwards' });
     anim.onfinish = () => setPrinting(false);
     return () => anim.cancel();
   }, [run]);
