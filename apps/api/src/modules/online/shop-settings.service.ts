@@ -52,6 +52,11 @@ export class ShopSettingsService {
       const ok = new Set((await this.prisma.db.productCategory.findMany({ where: { id: { in: next.webCategories.map((w) => w.id) } }, select: { id: true } })).map((c) => c.id));
       next.webCategories = next.webCategories.filter((w) => ok.has(w.id));
     }
+    if (next.beltProductIds.length) {
+      // bỏ hàng đã xóa; giữ thứ tự cửa hàng chọn
+      const ok = new Set((await this.prisma.db.product.findMany({ where: { id: { in: next.beltProductIds }, deletedAt: null }, select: { id: true } })).map((p) => p.id));
+      next.beltProductIds = next.beltProductIds.filter((id) => ok.has(id));
+    }
     await this.prisma.tx(async (tx) => {
       await tx.tenantSetting.upsert({
         where: { tenantId_key: { tenantId: user.tenantId, key: SHOP_SETTING_KEY } },

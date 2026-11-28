@@ -122,6 +122,13 @@ Mục "Hướng dẫn sử dụng" (menu tài khoản → Hướng dẫn sử d�
 | `thue-gtgt` | Báo cáo thuế GTGT | reports-tax |
 | `xuat-excel-bao-cao` | Xuất báo cáo ra Excel | reports-profit |
 
+### Bán online
+| Slug | Tiêu đề | Ảnh |
+|---|---|---|
+| `web-ban-hang` | Mở web bán hàng, bật / tắt hiển thị giá, băng chuyền trang chủ, sắp xếp danh mục | – |
+| `flash-sale` | Tạo Flash Sale và bật / tắt chương trình | – |
+| `don-dat-tren-web` | Xử lý đơn khách đặt trên web | – |
+
 ### Chuyển dữ liệu từ KiotViet
 | Slug | Tiêu đề | Ảnh |
 |---|---|---|

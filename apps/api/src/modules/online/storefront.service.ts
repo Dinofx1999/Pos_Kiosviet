@@ -11,7 +11,7 @@ import { DbClient, PrismaService, TxClient } from '../../infra/prisma/prisma.ser
 import { InvoiceLineDto } from '../sales/dto/sales.dto';
 import { InvoicesService } from '../sales/invoices.service';
 import { PlaceShopOrderDto, ShopProductsQueryDto } from './dto/online.dto';
-import { ShopConfig } from './shop-config';
+import { BELT_MAX, ShopConfig } from './shop-config';
 import { ShopSettingsService } from './shop-settings.service';
 
 type FlashItem = Prisma.FlashSaleItemGetPayload<{ include: { flashSale: { select: { id: true; name: true; startsAt: true; endsAt: true } } } }>;
@@ -52,6 +52,8 @@ export function searchAlternatives(q: string): Array<Array<{ t: string; exact: b
   const abbrs = new Set(SEARCH_SYNONYMS.map(([, a]) => a));
   return Array.from(out).map((v) => v.split(' ').filter(Boolean).map((t) => ({ t, exact: abbrs.has(t) })));
 }
+
+const uniqById = <T extends { id: string }>(list: T[]) => { const seen = new Set<string>(); return list.filter((x) => !seen.has(x.id) && !!seen.add(x.id)); };
 
 /** Bỏ thẻ HTML trong mô tả hàng hóa (nhập từ KiotViet) để web hiển thị dạng chữ an toàn. */
 function plainText(html: string | null): string | null {
@@ -319,7 +321,8 @@ export class StorefrontService {
     return idx.rows.filter((r) => alts.some((words) => words.every((w) => r.text.includes(w.exact ? ` ${w.t} ` : ` ${w.t}`)))).map((r) => r.id);
   }
 
-  private async productsUncached(s: Store, q: ShopProductsQueryDto) {
+  /** onlyIds: chỉ lấy các hàng này (băng chuyền), thứ tự do nơi gọi sắp lại. */
+  private async productsUncached(s: Store, q: ShopProductsQueryDto, onlyIds?: string[]) {
     const { cfg } = s;
     const page = q.page ?? 1;
     const size = q.pageSize ?? 24;
@@ -330,6 +333,7 @@ export class StorefrontService {
     if (q.categoryId) conds.push(Prisma.sql`p.category_id = ANY(${tree.subtree(q.categoryId)}::uuid[])`);
     if (q.exclude) conds.push(Prisma.sql`p.id <> ${q.exclude}::uuid`);
     if (q.type === 'combo') conds.push(Prisma.sql`p.type = 'COMBO'`);
+    if (onlyIds) conds.push(onlyIds.length ? Prisma.sql`p.id = ANY(${onlyIds}::uuid[])` : Prisma.sql`FALSE`);
     const ready = q.ready === '1' || q.ready === 'true';
     if (q.search) {
       // tìm không dấu, theo đầu từ, hiểu chữ viết tắt (KCN = kem chống nắng…) trên tên, mã, thương hiệu, mã / tên / mã vạch phân loại
@@ -388,6 +392,83 @@ export class StorefrontService {
       };
     });
     return { items, total, page, pageSize: size };
+  }
+
+  // ---------------------------------------------------------------- băng chuyền trang chủ (BR-190)
+  private static readonly BELT_BEST = 16;
+
+  /**
+   * Món trên băng chuyền: bán chạy (tự động) / chỉ hàng đang Flash Sale / món cửa hàng tự chọn (theo thứ tự đã chọn);
+   * tùy chọn đưa món đang Flash Sale lên đầu. Chỉ món còn hàng và có ảnh. Không còn món nào (hết Flash Sale, món chọn đều hết hàng)
+   * → tạm hiện hàng bán chạy (fallback = true). Đệm 30 giây như danh sách hàng.
+   */
+  async belt(s: Store) {
+    const key = JSON.stringify(['belt', s.tenantId, s.cfg]);
+    const hit = this.listCache.get(key);
+    if (hit && Date.now() - hit.at < StorefrontService.LIST_TTL_MS && process.env.NODE_ENV !== 'test') return hit.value as Awaited<ReturnType<StorefrontService['beltUncached']>>;
+    const value = await this.beltUncached(s);
+    this.listCache.set(key, { at: Date.now(), value });
+    return value;
+  }
+
+  private async beltUncached(s: Store) {
+    const { cfg } = s;
+    const mode = cfg.beltMode;
+    const saleIds = mode === 'sale' || cfg.beltSaleFirst ? await this.saleProductIds(s) : [];
+    // combo có món hết hàng vẫn qua lọc ready (SQL) nhưng không đặt được → bỏ khỏi băng chuyền
+    const best = async () => (await this.productsUncached(s, { sort: 'best', ready: '1', pageSize: StorefrontService.BELT_BEST + 8 })).items.filter((x) => x.inStock).slice(0, StorefrontService.BELT_BEST);
+    let items: Awaited<ReturnType<StorefrontService['beltCards']>>;
+    let fallback = false;
+    if (mode === 'best') items = uniqById([...(cfg.beltSaleFirst ? await this.beltCards(s, saleIds) : []), ...(await best())]).slice(0, StorefrontService.BELT_BEST + BELT_MAX);
+    else {
+      items = await this.beltCards(s, mode === 'sale' ? saleIds : Array.from(new Set([...(cfg.beltSaleFirst ? saleIds : []), ...cfg.beltProductIds])));
+      if (!items.length) { items = await best(); fallback = true; }
+    }
+    return { mode, fallback, items };
+  }
+
+  /** Thẻ hàng (còn hàng, có ảnh) theo đúng thứ tự id. */
+  private async beltCards(s: Store, ids: string[]) {
+    if (!ids.length) return [];
+    const rows = (await this.productsUncached(s, { ready: '1', pageSize: ids.length }, ids)).items;
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    return rows.filter((x) => x.inStock).sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0)).slice(0, BELT_MAX);
+  }
+
+  /** Hàng đang có giá Flash Sale áp dụng được (còn suất, thấp hơn giá bán), theo thứ tự trong chương trình. */
+  private async saleProductIds(s: Store): Promise<string[]> {
+    if (!s.cfg.flashSaleEnabled) return [];
+    const items = await this.activeFlashItems(this.prisma.db);
+    if (!items.length) return [];
+    const variants = await this.prisma.db.productVariant.findMany({ where: { id: { in: items.map((i) => i.variantId) }, deletedAt: null, isActive: true }, select: { id: true, productId: true, sellPrice: true } });
+    const ok = this.pickFlash(items, new Map(variants.map((v) => [v.id, D(v.sellPrice)])));
+    const productOf = new Map(variants.map((v) => [v.id, v.productId]));
+    return Array.from(new Set(items.filter((i) => ok.has(i.variantId)).map((i) => productOf.get(i.variantId)!)));
+  }
+
+  /** Màn Thiết lập web: món tự chọn kèm trạng thái (đang hiện / lý do không hiện, đang Flash Sale) và băng chuyền hiện tại. */
+  async adminBelt(tenantId: string) {
+    const [tenant, cfg] = await Promise.all([this.prisma.raw.tenant.findUniqueOrThrow({ where: { id: tenantId } }), this.settings.get()]);
+    const s: Store = { tenantId, code: tenant.code, name: tenant.name, cfg };
+    const ids = cfg.beltProductIds;
+    const [saleIds, cards, products, current] = await Promise.all([
+      this.saleProductIds(s),
+      // lý do không hiện: tính cả hàng hết / chưa có ảnh (bỏ qua "ẩn hàng hết", "chỉ hàng có ảnh" để nói đúng lý do)
+      ids.length ? this.productsUncached({ ...s, cfg: { ...cfg, hideOutOfStock: false, onlyWithImage: false } }, { pageSize: ids.length }, ids).then((r) => new Map(r.items.map((c) => [c.id, c]))) : new Map<string, never>(),
+      ids.length ? this.prisma.db.product.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, name: true, imageUrl: true } }) : [],
+      this.beltUncached(s),
+    ]);
+    const sale = new Set(saleIds);
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return {
+      saleCount: saleIds.length,
+      chosen: ids.filter((id) => byId.has(id)).map((id) => {
+        const p = byId.get(id)!; const c = cards.get(id);
+        const hiddenReason = !c ? 'Không bán trên web (ngừng bán / danh mục đang ẩn)' : !c.inStock ? 'Hết hàng' : !c.imageUrl ? 'Chưa có ảnh' : null;
+        return { id, code: p.code, name: p.name, imageUrl: c?.imageUrl ?? p.imageUrl, onSale: sale.has(id), shown: !hiddenReason, hiddenReason };
+      }),
+      current: { mode: current.mode, fallback: current.fallback, count: current.items.length, items: current.items.slice(0, 24).map((c) => ({ id: c.id, name: c.name, imageUrl: c.imageUrl, onSale: !!c.flash })) },
+    };
   }
 
   async product(s: Store, id: string) {

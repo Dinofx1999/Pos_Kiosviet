@@ -19,6 +19,9 @@ export class OnlineController {
   @Get('settings/categories') @RequirePermission('online.manage') @ApiOperation({ summary: 'Danh mục cấp 1 cho mục "Danh mục trên web" (số hàng hiện được, ảnh tự động)' })
   categories(@CurrentUser() u: RequestUser) { return this.storefront.adminCategories(u.tenantId); }
 
+  @Get('settings/belt') @RequirePermission('online.manage') @ApiOperation({ summary: 'Băng chuyền trang chủ: món tự chọn kèm trạng thái, băng chuyền đang hiện' })
+  belt(@CurrentUser() u: RequestUser) { return this.storefront.adminBelt(u.tenantId); }
+
   @Put('settings') @RequirePermission('online.manage') @ApiOperation({ summary: 'Lưu thiết lập web (bật web, hiển thị giá, Flash Sale…)' })
   saveSettings(@CurrentUser() u: RequestUser, @Body() dto: UpdateShopConfigDto) { return this.settings.update(u, dto); }
 
@@ -57,6 +60,9 @@ export class StorefrontController {
 
   @Get('products') @Throttle({ default: { limit: 120, ttl: 60000 } })
   async products(@Param('store') store: string, @Query() q: ShopProductsQueryDto) { return this.svc.products(await this.svc.enter(store), q); }
+
+  @Get('belt') @Throttle({ default: { limit: 120, ttl: 60000 } }) @ApiOperation({ summary: 'Món trên băng chuyền trang chủ (theo thiết lập của cửa hàng)' })
+  async belt(@Param('store') store: string) { return this.svc.belt(await this.svc.enter(store)); }
 
   @Get('products/:id') @Throttle({ default: { limit: 120, ttl: 60000 } })
   async product(@Param('store') store: string, @Param('id') id: string) { return this.svc.product(await this.svc.enter(store), id); }

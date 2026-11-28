@@ -46,7 +46,7 @@ export function ComboWebCard({ config, onSaved }: { config: ShopConfig; onSaved:
           <label><span>Tên ô trong Danh mục</span><Input value={label} maxLength={30} placeholder="Combo" onChange={(e) => setLabel(e.target.value)} /></label>
         </div>
       </div>
-      <div className="kv-hint">Bấm vào ảnh để chọn ảnh riêng cho ô Combo (ảnh vuông, sẽ cắt tròn); để trống thì dùng biểu tượng hộp quà. Để trống tiêu đề / tên thì dùng "Combo ưu đãi" / "Combo".</div>
+      <div className="kv-hint">Bấm vào ảnh để chọn ảnh riêng cho ô Combo (nên dùng ảnh dọc khoảng 4:5, web cắt theo khung vòm); để trống thì dùng biểu tượng hộp quà. Để trống tiêu đề / tên thì dùng "Combo ưu đãi" / "Combo".</div>
       {dirty && (
         <div className="ol-cat-foot">
           <Button onClick={reset}>Hoàn tác</Button>

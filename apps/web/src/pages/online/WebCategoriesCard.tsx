@@ -64,7 +64,7 @@ export function WebCategoriesCard({ config, catTree, onSaved }: { config: ShopCo
             <Segmented size="small" value={custom ? 'custom' : 'auto'} onChange={(v) => setMode(String(v))} options={[{ value: 'auto', label: 'Tự động (nhiều hàng trước)' }, { value: 'custom', label: 'Tự sắp xếp' }]} />
             <span className="kv-hint">Hiện {shown}/{rows.length} danh mục. {custom ? 'Bấm ↑ ↓ để đổi thứ tự.' : 'Bấm ↑ ↓ để chuyển sang tự sắp xếp.'}</span>
           </div>
-          <div className="kv-hint ol-cat-note">Thứ tự dùng cho thanh danh mục đầu trang (8 danh mục đầu) và mục Danh mục ở trang chủ. Ảnh: bấm vào ảnh để chọn ảnh riêng (ảnh vuông, sẽ cắt tròn); chưa chọn thì web lấy ảnh hàng bán chạy.</div>
+          <div className="kv-hint ol-cat-note">Thứ tự dùng cho thanh danh mục đầu trang (8 danh mục đầu) và mục Danh mục ở trang chủ. Ảnh: bấm vào ảnh để chọn ảnh riêng (nên dùng ảnh dọc khoảng 4:5, web cắt theo khung vòm); chưa chọn thì web lấy ảnh hàng bán chạy.</div>
           <div className="ol-cats">
             {rows.map((r, i) => {
               const off = hidden.includes(r.id);

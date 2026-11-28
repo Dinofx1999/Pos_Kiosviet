@@ -46,7 +46,18 @@ export interface ShopConfig {
   comboLabel: string | null;
   /** Ảnh ô Combo (null = biểu tượng hộp quà) */
   comboImageUrl: string | null;
+  /** Băng chuyền trang chủ (BR-190): best = hàng bán chạy (tự động), sale = chỉ hàng đang Flash Sale, manual = món cửa hàng tự chọn */
+  beltMode: BeltMode;
+  /** Món tự chọn cho băng chuyền (id hàng hóa, thứ tự = thứ tự trên băng chuyền) */
+  beltProductIds: string[];
+  /** Món đang Flash Sale lên đầu băng chuyền (chế độ bán chạy / tự chọn) */
+  beltSaleFirst: boolean;
 }
+
+export const BELT_MODES = ['best', 'sale', 'manual'] as const;
+export type BeltMode = (typeof BELT_MODES)[number];
+/** Tối đa số món tự chọn trên băng chuyền */
+export const BELT_MAX = 40;
 
 export interface WebCategory { id: string; imageUrl: string | null; name: string | null }
 
@@ -78,6 +89,9 @@ export const SHOP_DEFAULTS: ShopConfig = {
   comboTitle: null,
   comboLabel: null,
   comboImageUrl: null,
+  beltMode: 'best',
+  beltProductIds: [],
+  beltSaleFirst: false,
 };
 
 /** Gộp giá trị đã lưu với mặc định, bỏ khóa lạ. */
@@ -90,6 +104,8 @@ export function normalizeShopConfig(raw: unknown): ShopConfig {
     if (typeof def === 'boolean' && typeof v[k] === 'boolean') (out as any)[k] = v[k];
     else if ((k === 'hiddenCategoryIds' || k === 'stockWarehouseIds') && Array.isArray(v[k])) out[k] = (v[k] as unknown[]).filter((x): x is string => typeof x === 'string');
     else if (k === 'webCategories' && Array.isArray(v[k])) out.webCategories = normalizeWebCategories(v[k] as unknown[]);
+    else if (k === 'beltMode') { if ((BELT_MODES as readonly unknown[]).includes(v[k])) out.beltMode = v[k] as BeltMode; }
+    else if (k === 'beltProductIds' && Array.isArray(v[k])) out.beltProductIds = Array.from(new Set((v[k] as unknown[]).filter((x): x is string => typeof x === 'string'))).slice(0, BELT_MAX);
     else if (k === 'themeColor' && typeof v[k] === 'string') out.themeColor = v[k] as string;
     else if (typeof def !== 'boolean' && !Array.isArray(def) && (typeof v[k] === 'string' || v[k] === null)) (out as any)[k] = v[k];
   }

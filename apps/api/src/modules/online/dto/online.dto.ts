@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { IsDecimalStr, Trim, TrimToUndefined } from '../../../common/validators';
+import { BELT_MAX, BELT_MODES, type BeltMode } from '../shop-config';
 
 const URLISH = /^(https?:\/\/|\/)[^\s]{1,990}$/;
 
@@ -40,6 +41,9 @@ export class UpdateShopConfigDto {
   @ApiPropertyOptional({ description: 'Tiêu đề khối combo (trống = "Combo ưu đãi")' }) @IsOptional() @ValidateIf((_, v) => v !== null) @Trim() @IsString() @MaxLength(60) comboTitle?: string | null;
   @ApiPropertyOptional({ description: 'Tên ô Combo (trống = "Combo")' }) @IsOptional() @ValidateIf((_, v) => v !== null) @Trim() @IsString() @MaxLength(30) comboLabel?: string | null;
   @ApiPropertyOptional({ description: 'Ảnh ô Combo (trống = biểu tượng hộp quà)' }) @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(URLISH, { message: 'Ảnh combo không hợp lệ' }) comboImageUrl?: string | null;
+  @ApiPropertyOptional({ enum: BELT_MODES, description: 'Băng chuyền trang chủ: best = bán chạy, sale = chỉ hàng đang Flash Sale, manual = tự chọn' }) @IsOptional() @IsIn(BELT_MODES as unknown as string[], { message: 'Kiểu băng chuyền không hợp lệ' }) beltMode?: BeltMode;
+  @ApiPropertyOptional({ type: [String], description: `Món tự chọn cho băng chuyền (tối đa ${BELT_MAX}, theo thứ tự)` }) @IsOptional() @IsArray() @ArrayMaxSize(BELT_MAX, { message: `Băng chuyền tối đa ${BELT_MAX} món` }) @IsUUID('all', { each: true }) beltProductIds?: string[];
+  @ApiPropertyOptional({ description: 'Món đang Flash Sale lên đầu băng chuyền' }) @IsOptional() @IsBoolean() beltSaleFirst?: boolean;
 }
 
 // ------------------------------------------------------------------ Flash Sale (quản trị)

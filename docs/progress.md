@@ -498,3 +498,12 @@ Màn Bán hàng điện thoại tách thành `PosMobile` (`pages/pos/PosMobile.t
 - **Chi tiết**: hai khung kính (ảnh trên khay bạc + nhãn, thông tin với phân loại dạng ô chọn tròn); **giỏ**: phiếu thanh toán giấy răng cưa; **đơn đặt xong**: hóa đơn in từ máy (hiệu ứng in, In / lưu PDF chỉ in tờ hóa đơn).
 - Phông: Inter Tight (tiêu đề), Be Vietnam Pro (chữ), Space Mono (nhãn) — đều có tiếng Việt. Màu tím mận / hồng phấn pha từ màu chủ đạo cửa hàng.
 - Kiểm tra: 375 / 900 / 1280 px với dữ liệu thật (Vite proxy chỉ đọc, không đặt đơn); đặt đơn thử trên cửa hàng demo máy dev để xem hóa đơn.
+- **28/11 (tối)**: hóa đơn in nhanh hơn (~1 giây); kéo món vào giỏ chạy trên điện thoại / iPad (chạm giữ ~0,3 giây, ô "Thả vào giỏ" nổi cuối màn hình), hướng dẫn lần đầu trên băng chuyền, nhãn số món dưới giỏ.
+
+### Web bán hàng: tùy chỉnh băng chuyền trang chủ (28/11/2026)
+- **Yêu cầu**: tự chọn sản phẩm trên băng chuyền; sản phẩm đang sale hiện rõ; hoặc chỉ đưa sản phẩm đang trong chương trình sale lên.
+- **API** (BR-190): `online.shop` thêm `beltMode` (`best` / `sale` / `manual`), `beltProductIds` (≤ 40), `beltSaleFirst`; `GET /shop/:store/belt` (web) và `GET /online/settings/belt` (quản trị: trạng thái từng món tự chọn, số món Flash Sale, băng chuyền đang hiện). "Sale" trên web = Flash Sale (chương trình khuyến mãi tại quầy không áp dụng web). Chỉ món còn hàng + có ảnh; trống → tạm hiện bán chạy (`fallback`).
+- **Giao diện**: thẻ "Băng chuyền trang chủ" (`BeltWebCard.tsx`) ở Bán online → Thiết lập: chọn kiểu, công tắc "Món đang Flash Sale lên đầu", tìm thêm món, ↑ ↓ ×, nhãn Đang Flash Sale / Không hiện: lý do, dải ảnh băng chuyền đang hiện. Web lấy món từ `/belt`.
+- Ảnh danh mục / ô Combo ở màn thiết lập xem trước theo khung vòm; gợi ý ảnh dọc ~4:5.
+- Kiểm thử: T-284; toàn bộ 218 test API đạt (189 tích hợp + 29 đơn vị). Xem thẻ ở 375 px và 1280 px, web theo đúng danh sách tự chọn và chế độ Flash Sale tạm hiện bán chạy.
+

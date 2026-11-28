@@ -12,6 +12,7 @@ import { ImageUploader, type ImageItem } from '../../components/ImageUploader';
 import type { Category } from '../../api/types';
 import { WebCategoriesCard } from './WebCategoriesCard';
 import { ComboWebCard } from './ComboWebCard';
+import { BeltWebCard } from './BeltWebCard';
 import './online.css';
 
 type ToggleKey = 'enabled' | 'showPrice' | 'showFlashPrice' | 'flashSaleEnabled' | 'allowOrder' | 'showStock' | 'hideOutOfStock' | 'onlyWithImage';
@@ -162,6 +163,7 @@ export default function OnlineSettingsPage() {
         </Form>
       </Card>
 
+      <BeltWebCard config={c} onSaved={apply} />
       <WebCategoriesCard config={c} catTree={catTree} onSaved={apply} />
       <ComboWebCard config={c} onSaved={apply} />
     </div>

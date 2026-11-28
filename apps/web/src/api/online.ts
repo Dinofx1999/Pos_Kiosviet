@@ -9,6 +9,15 @@ export interface ShopConfig {
   webCategories: WebCategory[]; customCategoryOrder: boolean;
   /** mục Combo trên web: ẩn / hiện, tiêu đề khối, tên ô, ảnh ô (null = mặc định) */
   showCombos: boolean; comboTitle: string | null; comboLabel: string | null; comboImageUrl: string | null;
+  /** băng chuyền trang chủ: best = bán chạy, sale = chỉ hàng đang Flash Sale, manual = tự chọn (beltProductIds theo thứ tự); beltSaleFirst = món đang Flash Sale lên đầu */
+  beltMode: BeltMode; beltProductIds: string[]; beltSaleFirst: boolean;
+}
+export type BeltMode = 'best' | 'sale' | 'manual';
+/** Màn thiết lập băng chuyền: món tự chọn kèm trạng thái, băng chuyền đang hiện trên web. */
+export interface ShopBeltView {
+  saleCount: number;
+  chosen: Array<{ id: string; code: string; name: string; imageUrl: string | null; onSale: boolean; shown: boolean; hiddenReason: string | null }>;
+  current: { mode: BeltMode; fallback: boolean; count: number; items: Array<{ id: string; name: string; imageUrl: string | null; onSale: boolean }> };
 }
 /** Danh mục cấp 1 trên web: ảnh và tên riêng (null = tự động); thứ tự trong danh sách dùng khi customCategoryOrder. */
 export interface WebCategory { id: string; imageUrl: string | null; name: string | null }
@@ -34,6 +43,7 @@ export interface FlashSaleInput {
 export const onlineApi = {
   settings: () => http.get<ShopSettingsView>('/online/settings').then((r) => r.data),
   categories: () => http.get<ShopAdminCategory[]>('/online/settings/categories').then((r) => r.data),
+  belt: () => http.get<ShopBeltView>('/online/settings/belt').then((r) => r.data),
   saveSettings: (body: Partial<ShopConfig>) => http.put<ShopSettingsView>('/online/settings', body).then((r) => r.data),
   summary: () => http.get<{ pendingOrders: number; enabled: boolean }>('/online/summary').then((r) => r.data),
   flashSales: (state?: string) => http.get<FlashSaleRow[]>('/online/flash-sales', { params: state ? { state } : {} }).then((r) => r.data),
@@ -45,6 +55,7 @@ export const onlineApi = {
 };
 
 export const useShopSettings = () => useQuery({ queryKey: ['shop-settings'], queryFn: onlineApi.settings });
+export const useShopBelt = () => useQuery({ queryKey: ['shop-belt'], queryFn: onlineApi.belt });
 export const useShopCategories = () => useQuery({ queryKey: ['shop-categories'], queryFn: onlineApi.categories });
 export const useOnlineSummary = (enabled: boolean) => useQuery({ queryKey: ['online-summary'], queryFn: onlineApi.summary, enabled, refetchInterval: 60_000, staleTime: 30_000 });
 export const useFlashSales = (state?: string) => useQuery({ queryKey: ['flash-sales', state ?? ''], queryFn: () => onlineApi.flashSales(state) });

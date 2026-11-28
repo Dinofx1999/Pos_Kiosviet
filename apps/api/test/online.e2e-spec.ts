@@ -437,4 +437,74 @@ describe('Bán online: web bán hàng & Flash Sale – T-270..T-279', () => {
     expect((await t.http().get(shop(`/products/${combo.body.id}`))).body.combo.retailPrice).toBeNull();
     await settings({ showPrice: true });
   });
+  it('T-284 băng chuyền trang chủ: bán chạy / chỉ hàng đang Flash Sale / tự chọn theo thứ tự, món Flash Sale lên đầu; chỉ món còn hàng có ảnh; không còn món thì tạm hiện bán chạy', async () => {
+    await settings({ enabled: true, showPrice: true, flashSaleEnabled: true, hideOutOfStock: false, onlyWithImage: false });
+    const img = (n: string) => ({ images: [{ url: `https://cdn.example.com/${n}.jpg` }] });
+    const a = await stocked('5', '100000', { name: 'Son băng chuyền A', ...img('a284') });
+    const b = await stocked('5', '120000', { name: 'Kem băng chuyền B', ...img('b284') });
+    const c = await stocked('0', '90000', { name: 'Phấn hết hàng C', ...img('c284') });
+    const d = await stocked('5', '80000', { name: 'Toner chưa ảnh D' });
+    const e = await stocked('5', '200000', { name: 'Serum Flash E', ...img('e284') });
+    const belt = async () => (await t.http().get(shop('/belt'))).body as { mode: string; fallback: boolean; items: Array<{ id: string; imageUrl: string | null; inStock: boolean; flash: unknown }> };
+    const ids = (r: { items: Array<{ id: string }> }) => r.items.map((x) => x.id);
+
+    // mặc định: bán chạy, chỉ món còn hàng có ảnh
+    const def = await belt();
+    expect(def).toMatchObject({ mode: 'best', fallback: false });
+    expect(def.items.length).toBeGreaterThan(0);
+    expect(def.items.every((x) => x.inStock && x.imageUrl)).toBe(true);
+    expect(normalizeShopConfig({ beltMode: 'random', beltProductIds: 'x' })).toMatchObject({ beltMode: 'best', beltProductIds: [], beltSaleFirst: false });
+
+    // kiểm tra dữ liệu
+    expect((await settings({ beltMode: 'random' })).status).toBe(400);
+    expect((await settings({ beltProductIds: ['khong-phai-id'] })).status).toBe(400);
+    expect((await settings({ beltProductIds: Array.from({ length: 41 }, () => randomUUID()) })).status).toBe(400);
+
+    // tự chọn: giữ thứ tự, bỏ id không tồn tại; món hết hàng / chưa ảnh không lên băng chuyền
+    const saved = await settings({ beltMode: 'manual', beltProductIds: [b.productId, a.productId, c.productId, d.productId, randomUUID()] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.config.beltProductIds).toEqual([b.productId, a.productId, c.productId, d.productId]);
+    expect(ids(await belt())).toEqual([b.productId, a.productId]);
+    const admin = await t.http().get(`${api}/online/settings/belt`).set(s.auth);
+    expect(admin.status).toBe(200);
+    expect(admin.body.chosen.map((x: any) => [x.id, x.shown, x.hiddenReason])).toEqual([
+      [b.productId, true, null], [a.productId, true, null], [c.productId, false, 'Hết hàng'], [d.productId, false, 'Chưa có ảnh'],
+    ]);
+    expect(admin.body.current).toMatchObject({ mode: 'manual', fallback: false, count: 2 });
+
+    // Flash Sale: món đang sale lên đầu (bật tùy chọn), chế độ chỉ hàng đang Flash Sale
+    const fs = await flash({ name: 'Flash băng chuyền', items: [{ variantId: e.variantId, salePrice: '150000' }] });
+    expect(fs.status).toBe(201);
+    expect(ids(await belt())).toEqual([b.productId, a.productId]); // chưa bật "lên đầu"
+    await settings({ beltSaleFirst: true });
+    const first = await belt();
+    expect(ids(first).slice(-2)).toEqual([b.productId, a.productId]);
+    expect(ids(first)).toContain(e.productId);
+    expect(first.items.slice(0, -2).every((x) => x.flash)).toBe(true);
+    expect((await t.http().get(`${api}/online/settings/belt`).set(s.auth)).body.saleCount).toBeGreaterThanOrEqual(1);
+    await settings({ beltMode: 'sale' });
+    const sale = await belt();
+    expect(sale).toMatchObject({ mode: 'sale', fallback: false });
+    expect(ids(sale)).toContain(e.productId);
+    expect(sale.items.every((x) => x.flash)).toBe(true);
+    expect(ids(sale)).not.toContain(a.productId);
+    // bán chạy + món sale lên đầu
+    await settings({ beltMode: 'best' });
+    const bestFirst = await belt();
+    expect(bestFirst.items[0].flash).toBeTruthy();
+    expect(new Set(ids(bestFirst)).size).toBe(bestFirst.items.length); // không trùng món
+
+    // hết Flash Sale (tắt Flash Sale trên web) → chế độ sale tạm hiện hàng bán chạy
+    await settings({ beltMode: 'sale', flashSaleEnabled: false });
+    const off = await belt();
+    expect(off).toMatchObject({ mode: 'sale', fallback: true });
+    expect(off.items.length).toBeGreaterThan(0);
+    expect(off.items.every((x) => !x.flash)).toBe(true);
+    // tự chọn mà mọi món đều hết hàng → tạm hiện bán chạy
+    await settings({ flashSaleEnabled: true, beltMode: 'manual', beltSaleFirst: false, beltProductIds: [c.productId] });
+    expect(await belt()).toMatchObject({ mode: 'manual', fallback: true });
+
+    await t.http().patch(`${api}/online/flash-sales/${fs.body.id}/active`).set(s.auth).send({ isActive: false });
+    await settings({ beltMode: 'best', beltProductIds: [], beltSaleFirst: false });
+  });
 });

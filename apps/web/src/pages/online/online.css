@@ -34,8 +34,9 @@
 .ol-cat-ord .no { font-size: 12px; color: #6b7280; line-height: 1; }
 .ol-cat-ord .ant-btn { height: 22px; width: 26px; }
 .ol-cat-img { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.ol-cat-pic { position: relative; width: 56px; height: 56px; padding: 0; border: 0; background: none; cursor: pointer; }
-.ol-cat-pic .circle { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: #f3f4f6; color: #9ca3af; font-size: 20px; border: 1px dashed #d1d5db; }
+.ol-cat-pic { position: relative; width: 52px; height: 64px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* khung vòm giống ô danh mục trên web */
+.ol-cat-pic .circle { display: grid; place-items: center; width: 52px; height: 64px; border-radius: 999px 999px 8px 8px; overflow: hidden; background: #f3f4f6; color: #9ca3af; font-size: 20px; border: 1px dashed #d1d5db; }
 .ol-cat-pic.own .circle { border: 2px solid #1677ff; }
 .ol-cat-pic .circle img { width: 100%; height: 100%; object-fit: cover; }
 .ol-cat-pic .cam { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid #d1d5db; display: grid; place-items: center; font-size: 12px; color: #374151; }
@@ -51,7 +52,7 @@
 @media (max-width: 767px) {
   .ol-cat { grid-template-columns: 26px 56px minmax(0, 1fr); gap: 8px; }
   .ol-cat > .ant-switch { grid-column: 3; justify-self: start; }
-  .ol-cat-pic, .ol-cat-pic .circle { width: 50px; height: 50px; }
+  .ol-cat-pic, .ol-cat-pic .circle { width: 48px; height: 58px; }
 }
 /* trình sửa Flash Sale */
 .ol-items-head { display: flex; gap: 8px; align-items: center; margin: 4px 0 10px; flex-wrap: wrap; }
@@ -83,3 +84,30 @@
 .ol-combo-fields label { display: grid; gap: 4px; font-size: 13px; color: #374151; }
 .ol-combo-gift { font-size: 24px; color: #d6336c; }
 @media (max-width: 767px) { .ol-combo-fields { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- băng chuyền trang chủ (BR-190) */
+.ol-belt .ant-segmented { margin-bottom: 2px; }
+.ol-belt-hint { margin: 8px 0 4px; }
+.ol-belt-hint b { color: #374151; }
+.ol-belt-toggle { margin-top: 6px; padding-bottom: 0; border-bottom: 0; }
+.ol-belt-alert { margin-top: 10px; }
+.ol-belt-manual { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.ol-belt-empty { padding: 12px; border: 1px dashed #d1d5db; border-radius: 8px; text-align: center; }
+.ol-belt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ol-belt-list li { display: grid; grid-template-columns: 22px 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.ol-belt-list li.off { opacity: .6; }
+.ol-belt-list .no { font-size: 12px; font-weight: 600; color: #9ca3af; text-align: center; }
+.ol-belt-list .pic { width: 40px; height: 40px; border-radius: 6px; overflow: hidden; background: #f3f4f6; display: grid; place-items: center; color: #9ca3af; }
+.ol-belt-list .pic img { width: 100%; height: 100%; object-fit: cover; }
+.ol-belt-list .nm { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ol-belt-list .nm b { font-weight: 600; font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ol-belt-list .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ol-belt-list .tags .ant-tag { margin: 0; font-size: 11px; line-height: 18px; padding: 0 6px; }
+.ol-belt-list .code { font-size: 11.5px; color: #9ca3af; }
+.ol-belt-list .act { display: flex; gap: 0; }
+.ol-belt-now { margin-top: 12px; padding-top: 10px; border-top: 1px solid #f0f0f0; }
+.ol-belt-thumbs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 4px; scrollbar-width: thin; }
+.ol-belt-thumbs span { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; background: #f3f4f6; border: 1px solid #e5e7eb; display: grid; place-items: center; color: #9ca3af; }
+.ol-belt-thumbs span.sale { border: 2px solid #f5222d; }
+.ol-belt-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 480px) { .ol-belt-list li { grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 6px; } .ol-belt-list .pic { width: 36px; height: 36px; } }

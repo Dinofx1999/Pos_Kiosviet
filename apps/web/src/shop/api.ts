@@ -60,6 +60,8 @@ export const shopApi = {
   },
   product: (id: string) => req<ProductDetail>(`/products/${encodeURIComponent(id)}`),
   flashSale: () => req<FlashSaleData>('/flash-sale'),
+  /** món trên băng chuyền trang chủ theo thiết lập cửa hàng (bán chạy / đang Flash Sale / tự chọn) */
+  belt: () => req<BeltData>('/belt'),
   placeOrder: (body: PlaceOrderInput) => req<OrderSummary>('/orders', { method: 'POST', body: JSON.stringify(body) }),
   order: (code: string, phone: string) => req<OrderSummary>(`/orders/${encodeURIComponent(code)}?phone=${encodeURIComponent(phone)}`),
 };
@@ -79,3 +81,6 @@ export function lsGet<T>(key: string, fallback: T): T {
 export function lsSet(key: string, value: unknown) {
   try { localStorage.setItem(`${key}:${STORE}`, JSON.stringify(value)); } catch { /* chế độ riêng tư */ }
 }
+
+/** Băng chuyền trang chủ: fallback = không còn món theo thiết lập, tạm hiện hàng bán chạy. */
+export interface BeltData { mode: 'best' | 'sale' | 'manual'; fallback: boolean; items: ProductCard[] }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { lsGet, lsSet, shopApi, telLink, vnd, zaloLink, type ProductCard, type ProductList } from './api';
+import { lsGet, lsSet, shopApi, telLink, vnd, zaloLink, type BeltData, type ProductCard } from './api';
 import { cart, lineEstimate, useCart, useCartCount } from './cart';
 import { splitName } from './format';
 import { Icon, Img, toast, useAsync, useShop } from './ui';
@@ -230,7 +230,7 @@ function BeltCoach() {
 // ================================================================ quầy: băng chuyền + giỏ + quầy thu ngân
 export function Counter() {
   const { cfg } = useShop();
-  const { data } = useAsync<ProductList>('belt', () => shopApi.products({ sort: 'best', ready: 1, pageSize: 16 }));
+  const { data } = useAsync<BeltData>('belt', () => shopApi.belt());
   const items = data?.items ?? [];
   const photo = cfg.bannerUrl;
   const [dragP, setDragP] = useState<ProductCard | null>(null);
