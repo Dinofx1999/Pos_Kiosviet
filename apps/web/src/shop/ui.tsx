@@ -108,6 +108,8 @@ export const Icon = {
   /** giỏ xách lưới: quai cong + thân hình thang có nan */
   basket: (s?: number) => svg(<><path d="M7 9.5C7 5 17 5 17 9.5" /><path d="M3 9.5h18l-2 10.5H5z" /><path d="M9 13v4M12 13v4M15 13v4" /></>, s),
   gift: (s?: number) => svg(<><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10.5 3 12 8 12 8s1.5-5 4.5-5a2.5 2.5 0 0 1 0 5" /></>, s),
+  /** ngón tay chạm (hướng dẫn kéo thả) */
+  hand: (s?: number) => svg(<><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V11" /><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2" /><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.7-2.3L4.2 15.4a1.5 1.5 0 0 1 2.3-1.9L9 16" /></>, s),
   grid: (s?: number) => svg(<><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>, s),
 };
 
