@@ -83,6 +83,45 @@ describe('KiotViet migration: Excel importers, API connector, reconciliation (Mo
     expect((await t.http().get(`${api}/integrations/import-jobs/${pv.body.jobId}`).set(s.auth)).body.status).toBe('DONE');
   });
 
+  it('T-285 re-import keeps images the shop uploaded itself (/uploads/…, e.g. background-removed photos): own main image stays first, KiotViet images follow; own variant image not overwritten', async () => {
+    const headers = ['Loại hàng', 'Mã hàng', 'Tên hàng', 'Giá bán', 'Hình ảnh (url1,url2...)', 'Thuộc tính', 'Mã HH Liên quan', 'Đang kinh doanh'];
+    const row = (code: string, name: string, img: string, attr = '', related = '') => ['Hàng hóa', code, name, '120000', img, attr, related, 'Đang kinh doanh'];
+    const run = async (rows: Array<Array<string | number>>) => { const pv = await preview('PRODUCTS', await xlsx(headers, rows)); expect(pv.status).toBe(201); const d = await commit(pv.body.jobId, { updateExisting: true }); expect(d.body.failed).toBe(0); return d.body; };
+    const own = (n: string) => `/uploads/products/${s.tenantId}/${n}.webp`;
+    const find = async (code: string) => (await t.http().get(`${api}/products`).set(s.auth).query({ search: code })).body.data.find((x: { code: string }) => x.code === code);
+    const detail = async (id: string) => (await t.http().get(`${api}/products/${id}`).set(s.auth)).body;
+
+    // hàng một loại: ảnh đại diện tự tải (tách nền) đứng đầu → đồng bộ lại vẫn giữ, ảnh KiotViet mới xếp sau
+    await run([row('SP000301', 'Toner tách nền', 'https://cdn.example.com/kv301-a.jpg')]);
+    const p1 = await find('SP000301');
+    expect((await t.http().patch(`${api}/products/${p1.id}`).set(s.auth).send({ images: [{ url: own('cut301') }, { url: 'https://cdn.example.com/kv301-a.jpg' }] })).status).toBe(200);
+    expect((await run([row('SP000301', 'Toner tách nền', 'https://cdn.example.com/kv301-b.jpg')])).updated).toBe(1);
+    const d1 = await detail(p1.id);
+    expect(d1.imageUrl).toBe(own('cut301'));
+    expect(d1.images.map((i: { url: string }) => i.url)).toEqual([own('cut301'), 'https://cdn.example.com/kv301-b.jpg']);
+    // ảnh tự tải chỉ là ảnh phụ → ảnh KiotViet vẫn làm ảnh đại diện, ảnh tự tải giữ ở sau
+    await t.http().patch(`${api}/products/${p1.id}`).set(s.auth).send({ images: [{ url: 'https://cdn.example.com/kv301-b.jpg' }, { url: own('extra301') }] });
+    await run([row('SP000301', 'Toner tách nền', 'https://cdn.example.com/kv301-c.jpg')]);
+    const d2 = await detail(p1.id);
+    expect(d2.imageUrl).toBe('https://cdn.example.com/kv301-c.jpg');
+    expect(d2.images.map((i: { url: string }) => i.url)).toEqual(['https://cdn.example.com/kv301-c.jpg', own('extra301')]);
+    // KiotViet không có ảnh → không đụng tới ảnh
+    await run([row('SP000301', 'Toner tách nền', '')]);
+    expect((await detail(p1.id)).images.map((i: { url: string }) => i.url)).toEqual(['https://cdn.example.com/kv301-c.jpg', own('extra301')]);
+
+    // hàng nhiều phân loại: ảnh phân loại tự tải không bị ảnh KiotViet ghi đè, phân loại còn lại vẫn cập nhật
+    await run([row('SP000302', 'Son 2 màu', 'https://cdn.example.com/kv302-do.jpg', 'MÀU:Đỏ'), row('SP000302-H', 'Son 2 màu', 'https://cdn.example.com/kv302-hong.jpg', 'MÀU:Hồng', 'SP000302')]);
+    const p2 = await find('SP000302');
+    const v2 = (await detail(p2.id)).variants as Array<{ id: string; sku: string; imageUrl: string | null }>;
+    expect(v2).toHaveLength(2);
+    const red = v2.find((v) => v.imageUrl === 'https://cdn.example.com/kv302-do.jpg')!;
+    await t.prisma.raw.productVariant.update({ where: { id: red.id }, data: { imageUrl: own('cut302-do') } });
+    await run([row('SP000302', 'Son 2 màu', 'https://cdn.example.com/kv302-do-2.jpg', 'MÀU:Đỏ'), row('SP000302-H', 'Son 2 màu', 'https://cdn.example.com/kv302-hong-2.jpg', 'MÀU:Hồng', 'SP000302')]);
+    const after = (await detail(p2.id)).variants as Array<{ id: string; imageUrl: string | null }>;
+    expect(after.find((v) => v.id === red.id)?.imageUrl).toBe(own('cut302-do'));
+    expect(after.find((v) => v.id !== red.id)?.imageUrl).toBe('https://cdn.example.com/kv302-hong-2.jpg');
+  });
+
   it('T-221 customers & suppliers with debts: opening balances on create, syncDebt adjusts existing, phone dedupe, group names', async () => {
     const cust = await xlsx(['Mã khách hàng', 'Tên khách hàng', 'Điện thoại', 'Địa chỉ', 'Khu vực', 'Ngày sinh', 'Giới tính', 'Nhóm khách hàng', 'Nợ cần thu hiện tại', 'Điểm hiện tại', 'Trạng thái'], [
       ['KH000501', 'Nguyễn Thị Hoa', '0901000501', '12 Lê Lợi', 'Quận 1 - TP HCM', '15/08/1990', 'Nữ', 'VIP', '1.250.000', '120', 'Đang hoạt động'],

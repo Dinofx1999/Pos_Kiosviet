@@ -507,3 +507,8 @@ Màn Bán hàng điện thoại tách thành `PosMobile` (`pages/pos/PosMobile.t
 - Ảnh danh mục / ô Combo ở màn thiết lập xem trước theo khung vòm; gợi ý ảnh dọc ~4:5.
 - Kiểm thử: T-284; toàn bộ 218 test API đạt (189 tích hợp + 29 đơn vị). Xem thẻ ở 375 px và 1280 px, web theo đúng danh sách tự chọn và chế độ Flash Sale tạm hiện bán chạy.
 
+### Ảnh sản phẩm tách nền + giữ ảnh khi đồng bộ KiotViet (28/11/2026)
+- **Ảnh**: tách nền ảnh gốc của cửa hàng bằng Vision (macOS) cho 33 ảnh đang hiện ở trang chủ; duyệt từng ảnh, đưa lên 17 ảnh sạch chắc chắn đúng sản phẩm (WebP nền trong suốt ở `/uploads/products/<tenant>/`, đứng đầu bộ ảnh, ảnh gốc giữ ở vị trí 2). 16 ảnh không làm (tay cầm, chữ đè, bảng màu, mất vỏ hộp). Sao lưu + `rollback.sql` ở `/root/image-backup-2026-11-28/` trên máy chủ.
+- **Đồng bộ KiotViet giữ ảnh tự tải** (BR-191, `import.service.ts`): ảnh `/uploads/…` không bị ảnh KiotViet ghi đè khi nhập lại hàng hóa (Excel hoặc API); ảnh phân loại tự tải giữ nguyên. Kiểm thử T-285.
+- **Máy chủ**: đĩa đầy 100% (sao lưu hỏng từ 21/11) → dọn (sao lưu hỏng / cũ, nhật ký, bộ nhớ đệm apt, swap thừa) còn 3,8 GB trống; sao lưu mới qua `/usr/local/bin/erp-backup.sh` (file tạm, kiểm tra `gzip -t`, luôn giữ 14 bản tốt) — `scripts/deploy/setup-ubuntu.sh` cập nhật theo.
+

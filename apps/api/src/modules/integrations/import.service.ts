@@ -229,6 +229,8 @@ export class ImportService {
       for (const part of v.split('|')) { const i = part.indexOf(':'); if (i > 0) { const k = part.slice(0, i).trim(); const val = part.slice(i + 1).trim(); if (k && val) out[k] = val; } }
       return Object.keys(out).length ? out : undefined;
     };
+    /** ảnh cửa hàng tự tải lên máy chủ (không phải ảnh KiotViet) */
+    const isOwnUpload = (u: string | null | undefined) => !!u && u.startsWith('/uploads/');
     const imagesOf = (r: RawRow) => splitList(get(r, 'images')).filter((u) => /^https?:\/\//i.test(u));
 
     for (const [key, members] of groups) {
@@ -259,17 +261,22 @@ export class ImportService {
           for (const v of variantsIn) v.attributes = { 'Phân loại': v.sku ?? safeCode(get(v.r, 'code')) };
         }
         const findVariant = (list: Array<{ id: string; sku: string }>, sku?: string) => (sku ? list.find((x) => lc(x.sku) === lc(sku)) : undefined) ?? (!multi ? list[0] : undefined);
-        const existing = code ? await this.prisma.db.product.findFirst({ where: { code, deletedAt: null }, include: { variants: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } } } }) : null;
+        const existing = code ? await this.prisma.db.product.findFirst({ where: { code, deletedAt: null }, include: { variants: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } }, images: { where: { variantId: null }, orderBy: { sortOrder: 'asc' }, select: { url: true } } } }) : null;
         let variantIds: Array<string | undefined>;
         if (existing) {
           if (!updateExisting) { totals.skipped += members.length; variantIds = variantsIn.map((v) => findVariant(existing.variants, v.sku)?.id); }
           else {
+            // ảnh cửa hàng tự tải lên (/uploads/…, vd ảnh đã tách nền) không bị ảnh KiotViet ghi đè:
+            // giữ cả, ảnh đại diện đang là ảnh tự tải thì vẫn đứng đầu; ảnh phân loại tự tải thì giữ nguyên
+            const ownImages = existing.images.map((i) => i.url).filter(isOwnUpload);
+            const mergedImages = !images.length || !ownImages.length ? images
+              : Array.from(new Set(isOwnUpload(existing.imageUrl) ? [...ownImages, ...images.map((i) => i.url)] : [...images.map((i) => i.url), ...ownImages])).slice(0, 20).map((url, i) => ({ url, sortOrder: i }));
             const variants = variantsIn.map((v) => {
               const ex = findVariant(existing.variants, v.sku) as (typeof existing.variants)[number] | undefined;
-              const common = { barcode: v.barcode, attributes: v.attributes, sellPrice: v.sellPrice, minStock: v.minStock, maxStock: v.maxStock, imageUrl: v.imageUrl, isActive: v.isActive };
+              const common = { barcode: v.barcode, attributes: v.attributes, sellPrice: v.sellPrice, minStock: v.minStock, maxStock: v.maxStock, imageUrl: isOwnUpload(ex?.imageUrl) ? undefined : v.imageUrl, isActive: v.isActive };
               return ex ? { id: ex.id, ...common, ...(ex.onHandTotal.isZero() && v.costPrice ? { costPrice: v.costPrice } : {}) } : { sku: v.sku, ...common, costPrice: v.costPrice };
             });
-            const dto = plainToInstance(UpdateProductDto, { name: name || undefined, categoryId, brandId, baseUnit: get(main, 'unit') || undefined, description: get(main, 'description') || undefined, taxRate, weight, allowSale: allowSale ?? undefined, isActive: active ?? undefined, ...(images.length ? { images } : {}), ...(attributeNames.length ? { attributeNames } : {}), variants });
+            const dto = plainToInstance(UpdateProductDto, { name: name || undefined, categoryId, brandId, baseUnit: get(main, 'unit') || undefined, description: get(main, 'description') || undefined, taxRate, weight, allowSale: allowSale ?? undefined, isActive: active ?? undefined, ...(mergedImages.length ? { images: mergedImages } : {}), ...(attributeNames.length ? { attributeNames } : {}), variants });
             await this.assertDto(dto);
             await this.products.update(user, existing.id, dto);
             const after = await this.prisma.db.productVariant.findMany({ where: { productId: existing.id, deletedAt: null }, orderBy: { createdAt: 'asc' }, select: { id: true, sku: true } });
