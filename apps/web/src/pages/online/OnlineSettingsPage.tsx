@@ -140,10 +140,10 @@ export default function OnlineSettingsPage() {
             <Form.Item name="facebook" label="Facebook" rules={[{ pattern: /^(https?:\/\/|$)/, message: 'Link phải bắt đầu bằng https://' }]}><Input placeholder="https://facebook.com/…" maxLength={500} /></Form.Item>
           </div>
           <Form.Item name="address" label="Địa chỉ cửa hàng"><Input maxLength={500} /></Form.Item>
-          <Form.Item name="intro" label="Giới thiệu ngắn / thông báo trên đầu trang"><Input.TextArea rows={2} maxLength={1000} showCount /></Form.Item>
+          <Form.Item name="intro" label="Giới thiệu ngắn (dòng dưới tiêu đề trang chủ)"><Input.TextArea rows={2} maxLength={1000} showCount /></Form.Item>
           <div className="ol-grid">
             <Form.Item name="logo" label="Logo"><OneImage /></Form.Item>
-            <Form.Item name="banner" label="Ảnh bìa (ngang, ~1200×400)"><OneImage /></Form.Item>
+            <Form.Item name="banner" label="Ảnh nền quầy trang chủ" tooltip="Ảnh ngang (~1600×800), vd ảnh kệ hàng của cửa hàng. Để trống thì web dùng kệ vòm phát sáng mặc định."><OneImage /></Form.Item>
           </div>
           <Form.Item name="themeColor" label="Màu chủ đạo" getValueFromEvent={(col) => (typeof col === 'string' ? col : col.toHexString())}>
             <ColorPicker disabledAlpha presets={[{ label: 'Gợi ý', colors: COLORS }]} showText />

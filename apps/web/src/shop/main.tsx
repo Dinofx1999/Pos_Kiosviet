@@ -11,8 +11,8 @@ import './shop.css';
 // web bán hàng không phải web app quản lý: bỏ manifest để "Thêm vào màn hình chính" không mở trang quản lý
 document.querySelector('link[rel="manifest"]')?.remove();
 document.querySelectorAll('meta[name="apple-mobile-web-app-capable"],meta[name="mobile-web-app-capable"]').forEach((m) => m.remove());
-// phông chữ có đủ dấu tiếng Việt cho web bán hàng (trang quản lý không tải)
-for (const [rel, href, cross] of [['preconnect', 'https://fonts.googleapis.com', false], ['preconnect', 'https://fonts.gstatic.com', true], ['stylesheet', 'https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap', false]] as const) {
+// phông chữ có đủ dấu tiếng Việt cho web bán hàng (trang quản lý không tải): chữ thường, tiêu đề đậm sát, nhãn kiểu máy đánh chữ
+for (const [rel, href, cross] of [['preconnect', 'https://fonts.googleapis.com', false], ['preconnect', 'https://fonts.gstatic.com', true], ['stylesheet', 'https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&family=Space+Mono:wght@400;700&display=swap', false]] as const) {
   const l = document.createElement('link'); l.rel = rel; l.href = href; if (cross) l.crossOrigin = ''; document.head.appendChild(l);
 }
 
@@ -22,9 +22,9 @@ function TopBar() {
   return (
     <div className="sh-topbar">
       <div className="in">
-        <span>{Icon.wallet(14)} Thanh toán khi nhận hàng</span>
-        <span className="opt">{Icon.shield(14)} Cửa hàng gọi xác nhận trước khi giao</span>
-        {tel && <a href={tel}>{Icon.phone(13)} {prettyPhone(cfg.hotline)}</a>}
+        <span>Thanh toán khi nhận hàng</span>
+        <span className="opt">Cửa hàng gọi xác nhận trước khi giao</span>
+        {tel && <a href={tel}>Hotline {prettyPhone(cfg.hotline)}</a>}
       </div>
     </div>
   );
@@ -54,7 +54,7 @@ function Header() {
           {q && <button type="button" className="clr" aria-label="Xóa" onClick={() => { setQ(''); if (sp.get('q')) nav('/'); }}>×</button>}
         </form>
         {tel && <a className="sh-hotline" href={tel}>{Icon.phone(18)}<span><small>Hotline</small><b>{prettyPhone(cfg.hotline)}</b></span></a>}
-        {cfg.allowOrder && <Link to="/gio-hang" className="sh-icon-btn cart" aria-label="Giỏ hàng">{Icon.cart()}{count > 0 && <span className="cnt">{count > 99 ? '99+' : count}</span>}</Link>}
+        {cfg.allowOrder && <Link to="/gio-hang" className="sh-basket" aria-label={`Giỏ hàng: ${count} món`}>{Icon.basket(18)}<span className="t">Giỏ</span><b>{count > 99 ? '99+' : String(count).padStart(2, '0')}</b></Link>}
       </div>
       {(topCats.length > 0 || comboCount > 0) && (
         <nav className="sh-catnav" aria-label="Danh mục">

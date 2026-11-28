@@ -20,6 +20,8 @@ export const BAN_ONLINE: Guide[] = [
     notes: [
       'Web chỉ hiện hàng đang kinh doanh, cho phép bán, không quản lý theo lô và không phải dịch vụ. Danh mục chỉ để quản lý nội bộ thì tắt Hiện ở thẻ "Danh mục trên web".',
       'Giá trên web là giá bán của hàng hóa (Bảng giá chung). Khách không đặt được quá số lượng còn bán được ở kho web.',
+      'Trang chủ web là "quầy mỹ phẩm": băng chuyền hàng bán chạy (tự trượt, chạm để xem, bấm + hoặc kéo thả vào giỏ), giỏ lưới và quầy thu ngân hiện tổng tiền. Ảnh nền quầy lấy từ "Ảnh nền quầy trang chủ" (nên dùng ảnh kệ hàng thật của cửa hàng); để trống thì dùng kệ vòm mặc định. Dòng chữ dưới tiêu đề lấy từ "Giới thiệu ngắn".',
+      'Đặt hàng xong khách thấy hóa đơn dạng tờ in, có nút In / lưu PDF.',
     ],
     related: ['flash-sale', 'don-dat-tren-web'],
   },

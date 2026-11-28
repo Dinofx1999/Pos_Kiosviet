@@ -4,6 +4,7 @@ import { lsGet, lsSet, ORDER_STATUS, DELIVERY_STATUS, shopApi, ShopError, telLin
 import { cart, lineEstimate, useCart } from './cart';
 import { catName, prettyPhone, splitName } from './format';
 import { Countdown, dropCache, FlashBar, Icon, Img, PriceTag, Qty, toast, useAsync, useShop } from './ui';
+import { addCard, Counter, flyToBasket } from './counter';
 
 const useTitle = (t: string) => useEffect(() => { document.title = t; }, [t]);
 const scrollToAll = () => setTimeout(() => document.getElementById('all')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -47,7 +48,7 @@ export function HomePage() {
     <div className="sh-home">
       {!filtering && (
         <>
-          <Hero />
+          <Counter />
           {cfg.flashSaleEnabled && <FlashStrip />}
           {(cfg.combos?.count ?? 0) > 0 && <Rail title={comboTitle} icon={Icon.gift(17)} query={{ type: 'combo' }} moreTo="/?combo=1" />}
           <TrustRow />
@@ -90,41 +91,15 @@ export function HomePage() {
   );
 }
 
-function Hero() {
-  const { cfg } = useShop();
-  const { data } = useAsync<ProductList>('hero', () => shopApi.products({ sort: 'best', ready: 1, pageSize: 3 }));
-  const zalo = zaloLink(cfg.zalo);
-  if (cfg.bannerUrl) return <div className="sh-banner"><Img src={cfg.bannerUrl} alt={cfg.shopName} eager /></div>;
-  const total = (cfg.categories ?? []).reduce((s, c) => s + c.count, 0);
-  const pics = (data?.items ?? []).filter((p) => p.imageUrl).slice(0, 3);
-  return (
-    <section className="sh-hero">
-      <div className="txt">
-        <span className="eyebrow">{Icon.sparkle(13)} Mỹ phẩm · Chăm sóc da · Nước hoa</span>
-        <h1>{cfg.shopName}</h1>
-        <p>{cfg.intro || `${total >= 100 ? `Hơn ${(Math.floor(total / 100) * 100).toLocaleString('vi-VN')}` : total.toLocaleString('vi-VN')} sản phẩm làm đẹp. Đặt online dễ dàng, cửa hàng gọi xác nhận rồi giao tận nơi.`}</p>
-        <div className="cta">
-          <a href="#all" className="sh-btn" onClick={(e) => { e.preventDefault(); scrollToAll(); }}>Mua sắm ngay</a>
-          {zalo && <a className="sh-btn soft" href={zalo} target="_blank" rel="noreferrer">{Icon.chat(18)} Tư vấn Zalo</a>}
-        </div>
-      </div>
-      <div className="pics" aria-hidden={!pics.length}>
-        {pics.length ? pics.map((p, i) => <Link key={p.id} to={`/p/${p.id}`} className={`pic p${i}`} aria-label={p.name}><Img src={p.imageUrl} alt={p.name} eager /></Link>)
-          : [0, 1, 2].map((i) => <span key={i} className={`pic p${i} sk`} />)}
-      </div>
-    </section>
-  );
-}
-
 function TrustRow() {
   const { cfg } = useShop();
   const zalo = zaloLink(cfg.zalo);
   const items: Array<{ icon: ReactNode; t: string; s: string }> = [
-    { icon: Icon.wallet(20), t: 'Thanh toán khi nhận', s: 'hoặc chuyển khoản' },
-    { icon: Icon.shield(20), t: 'Gọi xác nhận đơn', s: 'trước khi giao hàng' },
-    { icon: Icon.headset(20), t: zalo ? 'Tư vấn qua Zalo' : 'Tư vấn qua hotline', s: cfg.hotline ? prettyPhone(cfg.hotline) : 'mọi ngày' },
+    { icon: Icon.wallet(18), t: 'Thanh toán khi nhận', s: 'hoặc chuyển khoản' },
+    { icon: Icon.shield(18), t: 'Gọi xác nhận đơn', s: 'trước khi giao hàng' },
+    { icon: Icon.headset(18), t: zalo ? 'Tư vấn qua Zalo' : 'Tư vấn qua hotline', s: cfg.hotline ? prettyPhone(cfg.hotline) : 'mọi ngày' },
   ];
-  return <div className="sh-trust">{items.map((x) => <div key={x.t} className="it"><span className="ic">{x.icon}</span><span><b>{x.t}</b><small>{x.s}</small></span></div>)}</div>;
+  return <div className="sh-trust">{items.map((x, i) => <div key={x.t} className="it"><span className="no">0{i + 1}</span><span className="ic">{x.icon}</span><span><b>{x.t}</b><small>{x.s}</small></span></div>)}</div>;
 }
 
 function CategoryTiles({ cats, onPick, combo }: { cats: Category[]; onPick: (id: string) => void; combo?: { label: string; imageUrl: string | null; onPick: () => void } }) {
@@ -217,16 +192,13 @@ function ProductTile({ p }: { p: ProductCard }) {
   const { cfg } = useShop();
   const nav = useNavigate();
   const { brand, title } = splitName(p.name, p.brand);
-  // hàng không có phiên bản → thêm thẳng vào giỏ; có phiên bản → mở trang chi tiết để chọn
-  const quickAdd = (e: React.MouseEvent) => {
-    e.preventDefault(); e.stopPropagation();
-    if (p.variantId && p.variantCount === 1) { cart.add({ variantId: p.variantId, productId: p.id, name: p.name, variantName: null, imageUrl: p.imageUrl, price: p.price, flash: p.flash, maxQuantity: p.maxQuantity ?? 999 }, 1); toast('Đã thêm vào giỏ'); }
-    else nav(`/p/${p.id}`);
-  };
+  // hàng không có phiên bản → thêm thẳng vào giỏ (ảnh bay vào giỏ); có phiên bản → mở trang chi tiết để chọn
+  const quickAdd = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); addCard(p, nav, e.currentTarget.closest('.sh-card')?.querySelector('.img img') ?? null); };
   return (
     <Link to={`/p/${p.id}`} className={`sh-card ${p.inStock ? '' : 'oos'}`}>
       <div className="img">
         <Img src={p.imageUrl} alt={p.name} />
+        <span className="tray" />
         {p.flash ? <span className="sh-badge flash">{Icon.bolt(11)} -{p.flash.discountPercent}%</span>
           : p.type === 'COMBO' && <span className="sh-badge combo">Combo{savePct(p) ? ` -${savePct(p)}%` : ''}</span>}
         {!p.inStock && <span className="sh-oos">Hết hàng</span>}
@@ -254,7 +226,7 @@ function FlashCard({ it }: { it: FlashSaleData['campaigns'][number]['items'][num
   const { brand, title } = splitName(it.name);
   return (
     <Link to={`/p/${it.productId}?v=${it.variantId}`} className={`sh-card ${it.soldOut || !it.inStock ? 'oos' : ''}`}>
-      <div className="img"><Img src={it.imageUrl} alt={it.name} /><span className="sh-badge flash">{Icon.bolt(11)} -{it.discountPercent}%</span>{(it.soldOut || !it.inStock) && <span className="sh-oos">{it.soldOut ? 'Hết suất' : 'Hết hàng'}</span>}</div>
+      <div className="img"><Img src={it.imageUrl} alt={it.name} /><span className="tray" /><span className="sh-badge flash">{Icon.bolt(11)} -{it.discountPercent}%</span>{(it.soldOut || !it.inStock) && <span className="sh-oos">{it.soldOut ? 'Hết suất' : 'Hết hàng'}</span>}</div>
       <div className="body">
         <div className="br">{brand ?? ' '}</div>
         <div className="nm">{title}</div>
@@ -350,7 +322,7 @@ export function ProductPage() {
   const canBuy = cfg.allowOrder && v.inStock;
   const add = (go: boolean) => {
     cart.add({ variantId: v.id, productId: p.id, name: p.name, variantName: p.variants.length > 1 ? variantLabel(v, p) : null, imageUrl: v.imageUrl ?? p.images[0] ?? null, price: v.price, flash: v.flash, maxQuantity: v.maxQuantity }, qty);
-    if (go) nav('/gio-hang'); else toast('Đã thêm vào giỏ hàng');
+    if (go) nav('/gio-hang'); else { flyToBasket(document.querySelector('.sh-gallery img'), v.imageUrl ?? p.images[0] ?? null); toast('Đã cho vào giỏ'); }
   };
   const zalo = zaloLink(cfg.zalo);
   const tel = telLink(cfg.hotline);
@@ -368,6 +340,8 @@ export function ProductPage() {
           {images.length > 1 && <div className="sh-dots">{images.map((_, i) => <button key={i} aria-label={`Ảnh ${i + 1}`} className={i === imgIdx ? 'on' : ''} onClick={() => go(i)} />)}</div>}
           {images.length > 1 && <div className="sh-thumbs">{images.map((u, i) => <button key={u + i} className={i === imgIdx ? 'on' : ''} onClick={() => go(i)} aria-label={`Ảnh ${i + 1}`}><Img src={u || null} alt="" /></button>)}</div>}
           {v.flash && <span className="sh-badge flash big">{Icon.bolt(14)} -{v.flash.discountPercent}%</span>}
+          <span className="pd-tray" aria-hidden="true" />
+          <div className="pd-cap">{cfg.shopName} · Hàng chính hãng</div>
         </div>
         <div className="sh-pdp-info">
           {v.flash && (
@@ -377,6 +351,7 @@ export function ProductPage() {
               <Countdown to={v.flash.endsAt} compact onEnd={() => { dropCache('p:'); reload(); }} />
             </div>
           )}
+          <span className="pd-eyebrow">{p.category ? catName(p.category.name) : 'Sản phẩm'}{p.unit ? ` / ${p.unit}` : ''}{p.type === 'COMBO' ? ' / Combo' : ''}</span>
           {brand && <Link to={`/?q=${encodeURIComponent(brand)}`} className="sh-pdp-brand">{brand}</Link>}
           <h1>{title}</h1>
           <div className="sh-meta">Mã: {v.sku}{p.unit ? ` · ĐVT: ${p.unit}` : ''}</div>
@@ -403,7 +378,7 @@ export function ProductPage() {
           </div>
           <div className="sh-buy-desk">
             {cfg.allowOrder ? (
-              v.inStock ? <><button className="sh-btn ghost" onClick={() => add(false)}>{Icon.cartPlus(18)} Thêm vào giỏ</button><button className="sh-btn" onClick={() => add(true)}>Mua ngay</button></>
+              v.inStock ? <><button className="sh-btn" onClick={() => add(false)}>Thêm vào giỏ <span className="arr">↗</span></button><button className="sh-btn ghost" onClick={() => add(true)}>Mua ngay <span className="arr">↗</span></button></>
                 : <>{tel && <a className="sh-btn ghost" href={tel}>{Icon.phone(18)} Gọi hỏi hàng</a>}<button className="sh-btn" disabled>Tạm hết hàng</button></>
             ) : (
               <>{tel && <a className="sh-btn ghost" href={tel}>{Icon.phone(18)} Gọi đặt hàng</a>}{zalo && <a className="sh-btn" href={zalo} target="_blank" rel="noreferrer">Nhắn Zalo</a>}</>
@@ -417,6 +392,7 @@ export function ProductPage() {
         </div>
         {p.combo && p.combo.items.length > 0 && (
           <div className="sh-desc sh-combo">
+            <span className="pd-eyebrow">Trong combo</span>
             <h3>Combo gồm {p.combo.items.length} sản phẩm</h3>
             <ul>{p.combo.items.map((c, i) => <li key={i}>{c.imageUrl ? <Img src={c.imageUrl} alt="" /> : <span className="ph" />}<span className="nm">{splitName(c.name).title}</span><b>× {c.quantity.toLocaleString('vi-VN')}</b></li>)}</ul>
             {p.combo.retailPrice !== null && v.price !== null && p.combo.retailPrice > v.price && <div className="sv">Mua lẻ {vnd(p.combo.retailPrice)} · tiết kiệm <b>{vnd(p.combo.retailPrice - v.price)}</b></div>}
@@ -424,6 +400,7 @@ export function ProductPage() {
         )}
         {p.description && (
           <div className="sh-desc">
+            <span className="pd-eyebrow">Ghi chú sản phẩm</span>
             <h3>Mô tả sản phẩm</h3>
             <div className={`txt ${longDesc && !more ? 'clamp' : ''}`}>{p.description}</div>
             {longDesc && <button className="sh-link" onClick={() => setMore((m) => !m)}>{more ? 'Thu gọn' : 'Xem thêm'}</button>}
@@ -434,7 +411,7 @@ export function ProductPage() {
       <div className="sh-buybar">
         {zalo && <a className="sh-buybar-ic" href={zalo} target="_blank" rel="noreferrer" aria-label="Nhắn Zalo">{Icon.chat(20)}<small>Zalo</small></a>}
         {cfg.allowOrder ? (
-          v.inStock ? <><button className="sh-btn ghost" onClick={() => add(false)}>{Icon.cartPlus(18)} Thêm giỏ</button><button className="sh-btn" onClick={() => add(true)}>Mua ngay</button></>
+          v.inStock ? <><button className="sh-btn ghost" onClick={() => add(false)}>{Icon.cartPlus(18)} Thêm giỏ</button><button className="sh-btn" onClick={() => add(true)}>Mua ngay <span className="arr">↗</span></button></>
             : <>{tel && <a className="sh-btn ghost" href={tel}>{Icon.phone(18)} Gọi hỏi</a>}<button className="sh-btn" disabled>Tạm hết hàng</button></>
         ) : (
           <>{tel && <a className="sh-btn ghost" href={tel}>{Icon.phone(18)} Gọi đặt hàng</a>}{zalo && <a className="sh-btn" href={zalo} target="_blank" rel="noreferrer">Nhắn Zalo</a>}</>
@@ -504,11 +481,12 @@ export function CartPage() {
   };
 
   if (!cfg.allowOrder) return <div className="sh-empty">{Icon.phone(36)}<div>Cửa hàng chưa nhận đặt hàng online.</div>{cfg.hotline && <a className="sh-btn" href={telLink(cfg.hotline)!}>Gọi {prettyPhone(cfg.hotline)}</a>}</div>;
-  if (!items.length) return <div className="sh-empty big"><span className="ic">{Icon.bag(40)}</span><div className="t">Giỏ hàng đang trống</div><div>Chọn vài món yêu thích rồi quay lại đây nhé.</div><Link to="/" className="sh-btn">Mua sắm ngay</Link></div>;
+  if (!items.length) return <div className="sh-empty big"><span className="ic">{Icon.basket(40)}</span><div className="t">Giỏ hàng đang trống</div><div>Chọn vài món yêu thích rồi quay lại đây nhé.</div><Link to="/" className="sh-btn">Mua sắm ngay</Link></div>;
 
   return (
     <div className="sh-cart">
       <div className="sh-sec">
+        <span className="pd-eyebrow">02 / Giỏ của bạn</span>
         <h1 className="sh-h1">Giỏ hàng <span>({count})</span></h1>
         <div className="sh-lines">
           {est.map(({ i, total: lt, flashQty }) => {
@@ -540,6 +518,7 @@ export function CartPage() {
         <Link to="/" className="sh-link back">{Icon.back(16)} Tiếp tục mua sắm</Link>
       </div>
       <form className="sh-checkout" onSubmit={submit} noValidate>
+        <span className="pd-eyebrow">03 / Quầy thu ngân</span>
         <h2 className="sh-h2">Thông tin nhận hàng</h2>
         <label className={errs.name ? 'err' : ''}><span>Họ tên *</span><input value={buyer.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" maxLength={200} placeholder="Họ và tên người nhận" />{errs.name && <em>{errs.name}</em>}</label>
         <label className={errs.phone ? 'err' : ''}><span>Số điện thoại *</span><input value={buyer.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" autoComplete="tel" maxLength={20} placeholder="09xx xxx xxx" />{errs.phone && <em>{errs.phone}</em>}</label>
@@ -551,7 +530,7 @@ export function CartPage() {
         </div>
         {total !== null && <div className="sh-note">{Icon.shield(15)} Phí giao hàng (nếu có) cửa hàng sẽ báo khi gọi xác nhận. Thanh toán khi nhận hàng hoặc chuyển khoản.</div>}
         {err && <div className="sh-error">{err}</div>}
-        <button className="sh-btn block" disabled={sending}>{sending ? 'Đang gửi đơn…' : 'Đặt hàng'}</button>
+        <button className="sh-btn block" disabled={sending}>{sending ? 'Đang gửi đơn…' : <>Đặt hàng <span className="arr">↗</span></>}</button>
       </form>
     </div>
   );
@@ -584,31 +563,38 @@ export function OrderPage() {
     );
   }
   if (!o) return <div className="sh-empty">{loading ? 'Đang tải…' : 'Không tìm thấy đơn hàng'}</div>;
+  const when = new Date(o.orderDate);
+  const count = o.lines.reduce((t, l) => t + l.quantity, 0);
   return (
     <div className="sh-sec sh-order">
-      {loc.state?.fresh && <div className="sh-success"><span className="ic">{Icon.check(30)}</span><h2>Đặt hàng thành công!</h2><p>Cảm ơn {o.customerName ?? 'bạn'}. Cửa hàng sẽ gọi số {o.phone} để xác nhận đơn.</p></div>}
-      <div className="sh-order-head"><div><div className="muted">Mã đơn hàng</div><div className="code">{o.code}</div></div><span className={`sh-status ${o.status.toLowerCase()}`}>{ORDER_STATUS[o.status]}</span></div>
-      {o.delivery && <div className="sh-note box">Giao hàng: {DELIVERY_STATUS[o.delivery.status] ?? o.delivery.status}{o.delivery.carrier ? ` · ${o.delivery.carrier}` : ''}{o.delivery.trackingCode ? ` · Mã vận đơn ${o.delivery.trackingCode}` : ''}</div>}
-      <div className="sh-lines">
-        {o.lines.map((l, idx) => {
-          const nm = splitName(l.name);
-          return (
-            <div key={idx} className="sh-line">
-              <span className="thumb"><Img src={l.imageUrl} alt={l.name} /></span>
-              <div className="info">
-                {nm.brand && <div className="br">{nm.brand}</div>}
-                <div className="nm">{l.flash && <span className="flash">{Icon.bolt(11)} </span>}{nm.title}</div>
-                <div className="row"><span className="muted">× {l.quantity}{l.unitPrice !== null ? ` · ${vnd(l.unitPrice)}` : ''}</span>{l.lineTotal !== null && <b>{vnd(l.lineTotal)}</b>}</div>
+      {loc.state?.fresh && <div className="sh-success"><span className="ic">{Icon.check(26)}</span><div><h2>Đặt hàng thành công!</h2><p>Cảm ơn {o.customerName ?? 'bạn'}. Cửa hàng sẽ gọi số {o.phone} để xác nhận đơn.</p></div></div>}
+      <div className={`rc ${loc.state?.fresh ? 'fresh' : ''}`}>
+        <div className="rc-slot"><span>{cfg.shopName} · Máy in hóa đơn</span><i /></div>
+        <div className="rc-paper" role="document" aria-label={`Hóa đơn đơn hàng ${o.code}`}>
+          <div className="rc-shop">{cfg.shopName}</div>
+          <div className="rc-title">Hóa đơn làm đẹp</div>
+          <div className="rc-meta"><span>Mã đơn <b>{o.code}</b></span><span>{when.toLocaleDateString('vi-VN')} {when.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span></div>
+          <div className="rc-trays">{o.lines.slice(0, 4).map((l, i) => <span key={i}><Img src={l.imageUrl} alt="" /><i /></span>)}</div>
+          <div className="rc-lines">
+            {o.lines.map((l, idx) => (
+              <div key={idx} className="rc-line">
+                <span className="nm">{l.flash && <span className="flash">{Icon.bolt(10)}</span>}{splitName(l.name).title}</span>
+                <span className="q">×{l.quantity}{l.unitPrice !== null ? ` · ${vnd(l.unitPrice)}` : ''}</span>
+                <b>{l.lineTotal !== null ? vnd(l.lineTotal) : '—'}</b>
               </div>
-            </div>
-          );
-        })}
+            ))}
+          </div>
+          <div className="rc-total">{o.totalAmount !== null ? <><span>Tổng · {count} món</span><b>{vnd(o.totalAmount)}</b></> : <span>Cửa hàng sẽ báo giá khi gọi xác nhận đơn</span>}</div>
+          <div className="rc-row"><span>Trạng thái</span><span className={`sh-status ${o.status.toLowerCase()}`}>{ORDER_STATUS[o.status]}</span></div>
+          {o.delivery && <div className="rc-row"><span>Giao hàng</span><span>{DELIVERY_STATUS[o.delivery.status] ?? o.delivery.status}{o.delivery.carrier ? ` · ${o.delivery.carrier}` : ''}{o.delivery.trackingCode ? ` · ${o.delivery.trackingCode}` : ''}</span></div>}
+          <div className="rc-thanks">Cảm ơn bạn đã ghé quầy ♡<br />Thanh toán khi nhận hàng hoặc chuyển khoản · phí giao (nếu có) báo khi xác nhận</div>
+        </div>
       </div>
-      <div className="sh-sum box">{o.totalAmount !== null ? <><span>Tổng tiền hàng</span><b>{vnd(o.totalAmount)}</b></> : <span className="muted">Cửa hàng sẽ báo giá khi xác nhận đơn.</span>}</div>
       <div className="sh-order-actions">
+        <button type="button" className="sh-btn" onClick={() => window.print()}>In / lưu PDF <span className="arr">↓</span></button>
         {tel && <a className="sh-btn ghost" href={tel}>{Icon.phone(18)} Gọi cửa hàng</a>}
         {zalo && <a className="sh-btn ghost" href={zalo} target="_blank" rel="noreferrer">{Icon.chat(18)} Nhắn Zalo</a>}
-        <Link className="sh-btn" to="/">Tiếp tục mua sắm</Link>
+        <Link className="sh-btn soft" to="/">Tiếp tục mua sắm</Link>
       </div>
     </div>
   );
