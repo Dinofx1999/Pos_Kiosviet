@@ -142,10 +142,25 @@ log "Tường lửa: mở SSH, 80, 443"
 ufw allow OpenSSH >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
 ufw --force enable >/dev/null
 
-# ---------- 12. sao lưu DB hằng đêm (giữ 14 ngày) ----------
-cat > /etc/cron.d/erp-backup <<EOF
-0 2 * * * postgres pg_dump $DB_NAME | gzip > $BACKUP_DIR/$DB_NAME-\$(date +\%F).sql.gz && find $BACKUP_DIR -name '*.sql.gz' -mtime +14 -delete
+# ---------- 12. sao lưu DB hằng đêm (giữ 14 bản tốt) ----------
+# Ghi ra file tạm, chỉ giữ khi pg_dump + gzip đều thành công và đọc lại được; lỗi (vd đầy đĩa) thì bỏ file tạm.
+# Bản cũ vẫn được dọn kể cả khi lần này lỗi (trước đây lỗi → không dọn → đĩa đầy mãi, 21–28/11/2026).
+cat > /usr/local/bin/erp-backup.sh <<EOF
+#!/bin/bash
+set -o pipefail
+D=\$(date +%F)
+rm -f $BACKUP_DIR/*.tmp
+if pg_dump $DB_NAME | gzip > $BACKUP_DIR/$DB_NAME-\$D.sql.gz.tmp && gzip -t $BACKUP_DIR/$DB_NAME-\$D.sql.gz.tmp; then
+  mv -f $BACKUP_DIR/$DB_NAME-\$D.sql.gz.tmp $BACKUP_DIR/$DB_NAME-\$D.sql.gz
+  logger -t erp-backup "ok $DB_NAME-\$D.sql.gz"
+else
+  rm -f $BACKUP_DIR/$DB_NAME-\$D.sql.gz.tmp
+  logger -t erp-backup "FAILED $DB_NAME-\$D.sql.gz"
+fi
+ls -1t $BACKUP_DIR/$DB_NAME-*.sql.gz 2>/dev/null | tail -n +15 | xargs -r rm -f --
 EOF
+chmod 755 /usr/local/bin/erp-backup.sh
+echo "0 2 * * * postgres /usr/local/bin/erp-backup.sh" > /etc/cron.d/erp-backup
 chmod 644 /etc/cron.d/erp-backup
 
 # ---------- xong ----------
